@@ -11,15 +11,15 @@ unknown 72h forward window of the solana-bars-1h template (7 hourly assets,
   1-2.5 hourly sigmas below the 12h high inside an intact 24h uptrend that
   has just printed a green bar.
 - Position size is inverse-volatility (calm assets get more, wild memecoins
-  get less), capped at 22% of equity per asset. Total exposure is set by the
+  get less), capped at 13% of equity per asset. Total exposure is set by the
   market regime: breadth (share of assets in the top half of their 12h range)
   and the median 24h return. Broad strength deploys up to ~90%; a broad
   downtrend keeps mostly cash (cash beats buy-and-hold there) with only a
   small probe in the relative strongest asset.
 - Exits run every bar: a volatility-scaled trailing stop from the peak close
   while held, a -6% hard stop, a breakout-failure exit, and an 18h time
-  stop for positions that never worked. Entries are only checked every 3
-  bars, with a minimum hold, so fees do not churn the book.
+  stop for positions that never worked. Entries are only checked every 4
+  bars, with a 6-bar minimum hold, so fees do not churn the book.
 - The window starts with no warm-up history, so exposure ramps with the
   number of bars seen; a small early probe in the strongest assets avoids
   missing a rally that starts immediately, and a late fallback guarantees
@@ -35,11 +35,11 @@ import math
 import statistics
 import sys
 
-MAX_WEIGHT = 0.22
+MAX_WEIGHT = 0.13
 MIN_TRADE = 10_000_000          # 10 USDC in micro-units (harness min: 1)
 SLIPPAGE_BPS = 300
-ENTRY_EVERY = 3
-MIN_HOLD = 3
+ENTRY_EVERY = 4
+MIN_HOLD = 6
 HARD_STOP = 0.94
 COOLDOWN = 9
 
@@ -189,7 +189,7 @@ def targets(views, scored):
         # Inverse-volatility base size: 0.8% hourly vol -> ~20%, 2% -> ~11%.
         base = min(MAX_WEIGHT, 0.19 * (0.01 / v["vol"]) ** 0.5)
         breakout = (v["n"] >= 13 and v["px"] >= v["hi"] * (1.0 + 0.25 * v["vol"])
-                    and v["eff"] > 0.28 and v["trend"] > 0.01)
+                    and v["eff"] > 0.38 and v["trend"] > 0.02)
         dip = (v["trend"] > 0.03 and 1.0 <= v["dip_sigmas"] <= 2.8
                and v["pos"] > 0.45 and v["green"] and v["r3"] > -0.01)
         if breakout and gross >= 0.28:
@@ -207,7 +207,7 @@ def targets(views, scored):
                          and cooldown.get(v["s"], -1) <= scored),
                         key=lambda v: v["strength"], reverse=True)[:3]
         for v in ranked:
-            desired.setdefault(v["s"], 0.14)
+            desired.setdefault(v["s"], 0.08)
     if not desired:
         # Probe only the relative strongest, and only if it is not falling.
         best = max(views, key=lambda v: v["strength"])
@@ -266,7 +266,7 @@ def on_batch(state, batch):
         value = state.value(symbol, qty)
         age = scored - held_since.get(symbol, scored)
         v = vol(vals)
-        trail = max(0.05, 4.5 * v)
+        trail = max(0.035, 3.0 * v)
         hard = cost > 0 and value < cost * HARD_STOP
         trailed = age >= 2 and px < peak[symbol] * (1.0 - trail)
         failed = (age >= 3 and entry_px.get(symbol, 0) > 0

@@ -31,13 +31,13 @@ and its realised hourly volatility:
 Risk controls:
 
 - Inverse-volatility sizing (calm assets get more, wild memecoins less),
-  capped at 22% of equity per asset (harness cap: 25%). No shorts, no leverage.
+  capped at 13% of equity per asset (harness cap: 25%). No shorts, no leverage.
 - Total exposure follows the market regime (breadth + median trend): up to
   ~95% in broad strength, mostly cash in a broad downtrend, where cash
   itself beats buy-and-hold.
 - Exits every bar: volatility-scaled trailing stop, −6% hard stop,
-  breakout-failure exit, 24h time stop. Entries only every 3 bars with a
-  minimum hold and hysteresis, so fees (≈15bps per fill) do not churn.
+  breakout-failure exit, 24h time stop. Entries only every 4 bars with a
+  6-bar minimum hold and hysteresis, so fees (≈15bps per fill) do not churn.
 - Pool-impact aware: buys scale down when modelled constant-product impact
   on the latest close depth exceeds ~60bps.
 - A late fallback rotates small slices if fills are scarce, keeping the
@@ -53,12 +53,17 @@ synthetic 72h scenarios (uptrend, downtrend, chop, V-shape, rally-fade,
 flat, mixed) and multiple seeds: it stayed well inside the drawdown
 guardrail, always cleared the minimum-trades bar, beat buy-and-hold in
 downtrend / V-shape / rally-fade regimes, and produced byte-identical
-replies on repeated runs. The official kit's `grade-local` was not run for
-this entry: the downloaded kit archive was flagged by the builder
-environment's execution-risk check, so it was neither extracted nor
-executed pending the owner's explicit approval. The final window is
-forward data that does not exist yet, so any local score would be a sanity
-check, not a forecast.
+replies on repeated runs. The official kit's `grade-local` was then run
+(process driver; Docker is unavailable in the build environment) on the
+dev window: the first version scored −547.70 USDC net PnL over 24 trades
+(max drawdown 6.5%, guardrails met). Revisions guided by repeated
+grade-local runs — entries every 4 bars with a 6-bar minimum hold, a
+stricter breakout efficiency/trend filter, a smaller early sleeve, a
+tighter trailing stop, and a 13% per-asset cap — improved the dev score
+to −344.27 USDC over 15 trades (max drawdown 3.5%, guardrails met, two
+executions byte-identical). The final window is forward data that does
+not exist yet, so the dev score is a sanity check, not a forecast.
+Bounty page: https://make.fun/bounty/u-luna-dev-hourly-sol-usdc-paper-99f57764
 
 ## Disclosure
 
